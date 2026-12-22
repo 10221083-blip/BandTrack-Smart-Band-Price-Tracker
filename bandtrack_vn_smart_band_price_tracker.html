@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BandTrack VN — Smart Band Price Tracker (Shopee Mall & Lazada Mall)</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for Monthly Price History -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            shopee: { DEFAULT: '#EE4D2D', light: '#FFF1EE', border: '#FCD2C9' },
+            lazada: { DEFAULT: '#0F146D', accent: '#F57224', light: '#EEF0FA', border: '#CFD4F2' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .product-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .product-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px -10px rgba(15, 23, 42, 0.12);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(18px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-backdrop { animation: fadeIn 0.18s ease-out; }
+    .modal-panel { animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+    .hardware-stage {
+      background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F8FAFC 72%, #E2E8F0 100%);
+    }
+    .product-photo {
+      transition: transform 0.25s ease, filter 0.3s ease, opacity 0.2s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ======================= TOP NAVBAR ======================= -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand Logo -->
+        <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 shrink-0 group">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-700 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="4" width="10" height="16" rx="4" />
+              <path d="M9 12l2 2 4-4" />
+              <path d="M9 2h6M9 22h6" />
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-slate-900 tracking-tight text-lg">BandTrack</span>
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white tracking-wide">VN</span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 font-medium">Mall-Certified Price Tracker</p>
+          </div>
+        </a>
+
+        <!-- Global Search (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-md mx-4">
+          <div class="relative w-full">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search Xiaomi, Huawei, Galaxy Fit3, AMOLED..."
+              class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100/90 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <!-- Add Product + Currency Selector -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onclick="openAddProductModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] rounded-xl shadow-sm transition shrink-0"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span class="hidden sm:inline">Add Product</span>
+            <span class="sm:hidden">Add</span>
+          </button>
+
+          <div class="hidden lg:flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            Dec 2026 Live Snapshot
+          </div>
+
+          <label for="currencySelect" class="sr-only">Select Currency</label>
+          <div class="relative flex items-center">
+            <span id="currencyFlag" class="absolute left-2.5 text-sm pointer-events-none select-none">🇻🇳</span>
+            <select
+              id="currencySelect"
+              class="pl-8 pr-8 py-2 text-sm font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl shadow-sm hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition"
+            >
+              <option value="VND">VND (₫)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="JPY">JPY (¥)</option>
+              <option value="SGD">SGD (S$)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="KRW">KRW (₩)</option>
+            </select>
+            <svg class="w-4 h-4 text-slate-500 absolute right-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Search -->
+      <div class="md:hidden pb-3">
+        <div class="relative w-full">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="searchInputMobile"
+            type="text"
+            placeholder="Search smart bands..."
+            class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= HERO & MARKET SUMMARY ======================= -->
+  <section class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="max-w-2xl">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-shopee-light text-shopee border border-shopee-border">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+              Shopee Mall Verified
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-lazada-light text-lazada border border-lazada-border">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Lazada Mall Verified
+            </span>
+            <span id="rateInfoBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+              Base Currency: 1 VND
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            Vietnam Official Smart Band Prices
+          </h1>
+          <p class="mt-1.5 text-sm sm:text-base text-slate-600">
+            Compare genuine Mall-certified prices, inspect 30-day price history trends, check full specs, and switch currencies instantly across the entire dashboard.
+          </p>
+        </div>
+
+        <!-- KPI Stats -->
+        <div class="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tracked Models</div>
+            <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900" id="statCount">6</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Lowest Price</div>
+            <div class="mt-1 text-base sm:text-xl font-extrabold text-emerald-600 truncate" id="statLowest">--</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 sm:p-4 text-center">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Best Deal Avg</div>
+            <div class="mt-1 text-base sm:text-xl font-extrabold text-shopee truncate" id="statBestPlatform">Shopee</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= FILTER & SORT BAR ======================= -->
+  <section class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-2">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+      <!-- Brand Filter Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="brandFilterGroup"></div>
+
+      <!-- Platform & Sort Controls -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <label for="platformFilter" class="text-xs font-semibold text-slate-500">Lowest On:</label>
+          <select id="platformFilter" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+            <option value="All">All Platforms</option>
+            <option value="Shopee">Shopee Mall</option>
+            <option value="Lazada">Lazada Mall</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <label for="sortSelect" class="text-xs font-semibold text-slate-500">Sort:</label>
+          <select id="sortSelect" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+            <option value="price-asc">Lowest Price</option>
+            <option value="price-desc">Highest Price</option>
+            <option value="battery-desc">Longest Battery</option>
+            <option value="rating-desc">Best Rating</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= PRODUCT CATALOG GRID ======================= -->
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1">
+    <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-20 bg-white border border-dashed border-slate-300 rounded-3xl">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+        <svg class="w-7 h-7 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900">No smart bands match your filters</h3>
+      <p class="text-sm text-slate-500 mt-1">Try adjusting your search query, brand, or platform filter.</p>
+      <button type="button" onclick="resetFilters()" class="mt-4 px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition">
+        Reset All Filters
+      </button>
+    </div>
+
+    <!-- ======================= MODEL GALLERY SECTION ======================= -->
+    <section id="modelGallerySection" class="mt-14 pt-10 border-t border-slate-200">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 mb-2">
+            Visual Index
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Real-Product Model Gallery</h2>
+          <p class="text-sm text-slate-500 mt-1">Browse every tracked smart band image side-by-side. Click any model to inspect its Mall prices, specs, and 30-day history.</p>
+        </div>
+        <div id="galleryCountBadge" class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-xl shrink-0">
+          6 Models Stored
+        </div>
+      </div>
+
+      <div id="modelGalleryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="bg-white border-t border-slate-200 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
+      <div>
+        <span class="font-bold text-slate-800">BandTrack VN</span> · Vietnam Official Smart Band Price Tracker (Late 2026 Edition).
+        <p class="mt-1 text-slate-400">
+          Disclaimer: Prices and 30-day history trends shown are realistic demo snapshot data based on Mall-certified stores on Shopee Mall and Lazada Mall in Vietnam (December 2026). Exchange rates are approximate reference rates for display.
+        </p>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">Shopee Mall</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">Lazada Mall</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= PRODUCT DETAIL MODAL ======================= -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6">
+    <!-- Backdrop -->
+    <div class="modal-backdrop absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeModal()"></div>
+
+    <!-- Modal Panel -->
+    <div class="modal-panel relative w-full max-w-5xl max-h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-slate-200">
+      <!-- Sticky Header -->
+      <div class="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-slate-200 bg-white shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="modalBrandBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 shrink-0">Brand</span>
+          <span id="modalCustomBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0">Custom</span>
+          <h2 id="modalTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 truncate">Product Name</h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="modalDeleteBtn"
+            onclick="handleDeleteCustomProduct()"
+            class="hidden px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
+          >
+            Delete
+          </button>
+          <button type="button" onclick="closeModal()" aria-label="Close modal" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Content -->
+      <div class="overflow-y-auto p-5 sm:p-7 space-y-6">
+        <!-- Top Row: Image + Mall Comparison -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Hardware Stage -->
+          <div class="lg:col-span-5">
+            <div class="hardware-stage relative rounded-3xl border border-slate-200 p-6 flex items-center justify-center aspect-square">
+              <img id="modalProductImage" src="" alt="" class="product-photo w-4/5 h-4/5 object-contain drop-shadow-lg select-none" referrerpolicy="no-referrer" />
+              <span id="modalRatingBadge" class="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-xs font-bold text-slate-800 shadow-sm">
+                <span class="text-amber-500">★</span> 4.9
+              </span>
+            </div>
+            <!-- Swatches -->
+            <div class="mt-4 flex items-center justify-between gap-3 px-1">
+              <div class="flex items-center gap-2" id="modalSwatches"></div>
+              <span id="modalSwatchLabel" class="text-xs font-semibold text-slate-500"></span>
+            </div>
+          </div>
+
+          <!-- Right Side: Tagline + Mall Prices -->
+          <div class="lg:col-span-7 space-y-4">
+            <p id="modalTagline" class="text-sm text-slate-600 leading-relaxed"></p>
+
+            <!-- Best Deal Banner -->
+            <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <span id="modalDealText" class="text-xs sm:text-sm font-bold text-emerald-800"></span>
+              <span id="modalDiffBadge" class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shrink-0"></span>
+            </div>
+
+            <!-- Shopee vs Lazada Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div id="modalShopeeCard" class="rounded-2xl border-2 border-slate-200 bg-white p-4 relative">
+                <span id="modalShopeeBestTag" class="hidden absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-shopee text-white text-[10px] font-bold uppercase tracking-wider">Lowest</span>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-shopee">
+                  <span class="w-2 h-2 rounded-full bg-shopee"></span> Shopee Mall
+                </div>
+                <div id="modalShopeePrice" class="mt-2 text-2xl font-extrabold text-slate-900">--</div>
+                <button type="button" onclick="openDemoStore('Shopee Mall')" class="mt-3 w-full py-2 rounded-xl text-xs font-bold bg-shopee text-white hover:opacity-90 transition">
+                  View on Shopee Mall
+                </button>
+              </div>
+
+              <div id="modalLazadaCard" class="rounded-2xl border-2 border-slate-200 bg-white p-4 relative">
+                <span id="modalLazadaBestTag" class="hidden absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-lazada text-white text-[10px] font-bold uppercase tracking-wider">Lowest</span>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-lazada">
+                  <span class="w-2 h-2 rounded-full bg-lazada"></span> Lazada Mall
+                </div>
+                <div id="modalLazadaPrice" class="mt-2 text-2xl font-extrabold text-slate-900">--</div>
+                <button type="button" onclick="openDemoStore('Lazada Mall')" class="mt-3 w-full py-2 rounded-xl text-xs font-bold bg-lazada text-white hover:opacity-90 transition">
+                  View on Lazada Mall
+                </button>
+              </div>
+            </div>
+
+            <!-- 30-Day Stats -->
+            <div class="grid grid-cols-3 gap-3 pt-1">
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">30-Day Low</div>
+                <div id="modalStatLow" class="mt-1 text-xs sm:text-sm font-extrabold text-emerald-600">--</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">30-Day Avg</div>
+                <div id="modalStatAvg" class="mt-1 text-xs sm:text-sm font-extrabold text-slate-800">--</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">30-Day High</div>
+                <div id="modalStatHigh" class="mt-1 text-xs sm:text-sm font-extrabold text-rose-600">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 30-Day Price History Chart -->
+        <div class="rounded-3xl border border-slate-200 bg-white p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">30-Day Price History</h3>
+              <p class="text-xs text-slate-500">Tracked Mall prices in <span id="chartCurrencyLabel" class="font-bold text-slate-700">VND</span></p>
+            </div>
+            <div class="flex items-center gap-4 text-xs font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-shopee"></span>Shopee Mall</span>
+              <span class="inline-flex items-center gap-1.5 text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-lazada"></span>Lazada Mall</span>
+            </div>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="priceHistoryChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Pros & Cons -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+            <h3 class="text-sm font-extrabold text-emerald-900 mb-3">Pros</h3>
+            <ul id="modalPros" class="space-y-2 text-xs sm:text-sm text-emerald-900/90"></ul>
+          </div>
+          <div class="rounded-2xl border border-rose-200 bg-rose-50/50 p-5">
+            <h3 class="text-sm font-extrabold text-rose-900 mb-3">Cons</h3>
+            <ul id="modalCons" class="space-y-2 text-xs sm:text-sm text-rose-900/90"></ul>
+          </div>
+        </div>
+
+        <!-- Full Specifications -->
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 mb-3">Specifications</h3>
+          <div id="modalSpecsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= ADD PRODUCT MODAL (2 FIELDS ONLY) ======================= -->
+  <div id="addProductModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6">
+    <!-- Backdrop -->
+    <div class="modal-backdrop absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeAddProductModal()"></div>
+
+    <!-- Modal Panel -->
+    <div class="modal-panel relative w-full max-w-xl max-h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-slate-200">
+      <!-- Header -->
+      <div class="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-slate-200 bg-white shrink-0">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Add New Smart Band</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Enter just the Brand and Model — prices, specs, pros &amp; cons, and images are collected automatically.</p>
+        </div>
+        <button type="button" onclick="closeAddProductModal()" aria-label="Close add product modal" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 2-Field Form -->
+      <form id="addProductForm" onsubmit="handleAddProductSubmit(event)" class="overflow-y-auto p-5 sm:p-7 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inputBrand" class="block text-xs font-bold text-slate-700 mb-1.5">Brand <span class="text-rose-500">*</span></label>
+            <input
+              id="inputBrand"
+              type="text"
+              list="brandSuggestions"
+              required
+              placeholder="e.g., Xiaomi, Huawei, Google, Garmin"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+            />
+            <datalist id="brandSuggestions"></datalist>
+          </div>
+          <div>
+            <label for="inputName" class="block text-xs font-bold text-slate-700 mb-1.5">Product / Model <span class="text-rose-500">*</span></label>
+            <input
+              id="inputName"
+              type="text"
+              required
+              placeholder="e.g., Smart Band 10 Pro, Vivosmart 5"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <!-- Auto-Fetch Progress Indicator -->
+        <div id="fetchStatusBox" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-indigo-600 animate-spin shrink-0" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span id="fetchStatusText" class="text-xs font-bold text-indigo-900">Scanning Shopee Mall &amp; Lazada Mall...</span>
+          </div>
+          <div class="w-full h-1.5 bg-indigo-100 rounded-full overflow-hidden">
+            <div id="fetchProgressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 15%"></div>
+          </div>
+          <p class="text-[11px] text-indigo-700/80">Collecting prices, specifications, pros &amp; cons, and product imagery...</p>
+        </div>
+
+        <!-- Quick Suggestions -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Try Popular Models</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="fillQuickModel('Xiaomi', 'Smart Band 10 Pro')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-[11px] font-semibold text-slate-700 transition">Xiaomi Smart Band 10 Pro</button>
+            <button type="button" onclick="fillQuickModel('Garmin', 'Vivosmart 5')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-[11px] font-semibold text-slate-700 transition">Garmin Vivosmart 5</button>
+            <button type="button" onclick="fillQuickModel('Huawei', 'Band 9')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-[11px] font-semibold text-slate-700 transition">Huawei Band 9</button>
+            <button type="button" onclick="fillQuickModel('Google', 'Fitbit Inspire 3')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-[11px] font-semibold text-slate-700 transition">Google Fitbit Inspire 3</button>
+          </div>
+        </div>
+
+        <!-- Submit Actions -->
+        <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+          <button type="button" id="addCancelBtn" onclick="closeAddProductModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+            Cancel
+          </button>
+          <button type="submit" id="addSubmitBtn" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 21l-4.3-4.3"/><circle cx="11" cy="11" r="8"/></svg>
+            Fetch &amp; Add Product
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[60] max-w-sm bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <!-- ======================= APPLICATION LOGIC ======================= -->
+  <script>
+    const CURRENCIES = {
+      VND: { code: 'VND', symbol: '₫', flag: '🇻🇳', rateFromVnd: 1, decimals: 0, symbolAfter: true, label: '1 VND' },
+      USD: { code: 'USD', symbol: '$', flag: '🇺🇸', rateFromVnd: 1 / 25400, decimals: 2, symbolAfter: false, label: '1 USD ≈ 25,400₫' },
+      EUR: { code: 'EUR', symbol: '€', flag: '🇪🇺', rateFromVnd: 1 / 27300, decimals: 2, symbolAfter: false, label: '1 EUR ≈ 27,300₫' },
+      JPY: { code: 'JPY', symbol: '¥', flag: '🇯🇵', rateFromVnd: 1 / 165, decimals: 0, symbolAfter: false, label: '1 JPY ≈ 165₫' },
+      SGD: { code: 'SGD', symbol: 'S$', flag: '🇸🇬', rateFromVnd: 1 / 18900, decimals: 2, symbolAfter: false, label: '1 SGD ≈ 18,900₫' },
+      GBP: { code: 'GBP', symbol: '£', flag: '🇬🇧', rateFromVnd: 1 / 32100, decimals: 2, symbolAfter: false, label: '1 GBP ≈ 32,100₫' },
+      KRW: { code: 'KRW', symbol: '₩', flag: '🇰🇷', rateFromVnd: 1 / 18.2, decimals: 0, symbolAfter: false, label: '1 KRW ≈ 18.2₫' }
+    };
+
+    const CUSTOM_PRODUCTS_KEY = 'bandtrack_vn_custom_products_v1';
+
+    const PRODUCTS = [
+      {
+        id: 'xiaomi-band-10',
+        brand: 'Xiaomi',
+        name: 'Xiaomi Smart Band 10',
+        image: 'https://i02.appmifile.com/mi-com-product/fly-birds/xiaomi-smart-band-10/pc/6b2740c752b1b2b39c37a3b1457d26ab.png',
+        fallbackImage: 'https://fdn2.gsmarena.com/vv/pics/xiaomi/xiaomi-smart-band-9-1.jpg',
+        tagline: 'Sleek aluminum alloy frame with a 1.72" AMOLED display, 9-axis motion sensor, 150+ sports modes, and 21-day battery life.',
+        shopeePrice: 1050000,
+        lazadaPrice: 1090000,
+        rating: 4.9,
+        batteryDays: 21,
+        swatches: [
+          { name: 'Midnight Black', strap: '#1E293B', filter: 'none' },
+          { name: 'Glacier Silver', strap: '#CBD5E1', filter: 'brightness(1.06) saturate(0.85)' },
+          { name: 'Mystic Rose', strap: '#E9B4B8', filter: 'hue-rotate(-25deg) saturate(1.15) brightness(1.04)' },
+          { name: 'Pearl White', strap: '#F8FAFC', filter: 'brightness(1.12) contrast(0.95) saturate(0.6)' }
+        ],
+        specs: {
+          Display: '1.72" AMOLED (2mm bezel)',
+          Battery: 'Up to 21 days',
+          Waterproof: '5 ATM (50m)',
+          Frame: 'Aluminum Alloy',
+          Connectivity: 'Bluetooth 5.4',
+          Sensors: '9-axis IMU, HR, SpO2',
+          Sports: '150+ sport modes',
+          OS: 'Xiaomi HyperOS 2'
+        },
+        pros: [
+          'Exceptional 21-day typical battery life in a slim aluminum body',
+          'Bright 1.72" AMOLED display with symmetrical 2mm bezels',
+          'Upgraded 9-axis sensor for more accurate swim & workout tracking',
+          'Massive strap ecosystem available across Vietnam'
+        ],
+        cons: [
+          'No built-in GPS (requires phone for route tracking)',
+          'No microphone or speaker for Bluetooth calling',
+          'Uses a proprietary magnetic charging cable'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [1120000, 1110000, 1090000, 1090000, 1070000, 1060000, 1050000, 1019000, 1040000, 1050000, 1050000],
+        lazadaHistory: [1150000, 1140000, 1120000, 1110000, 1100000, 1090000, 1080000, 1059000, 1080000, 1090000, 1090000]
+      },
+      {
+        id: 'samsung-fit3',
+        brand: 'Samsung',
+        name: 'Samsung Galaxy Fit3',
+        image: 'https://images.samsung.com/is/image/samsung/p6pim/vn/sm-r390nzaaxxv/gallery/vn-galaxy-fit3-sm-r390-sm-r390nzaaxxv-539933001?$650_519_PNG$',
+        fallbackImage: 'https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-fit3-1.jpg',
+        tagline: 'Wide 1.6" AMOLED display in a durable sandblasted aluminum body with IP68 + 5 ATM durability, fall detection, and 100+ workouts.',
+        shopeePrice: 1070000,
+        lazadaPrice: 1090000,
+        rating: 4.8,
+        batteryDays: 13,
+        swatches: [
+          { name: 'Dark Gray', strap: '#475569', filter: 'none' },
+          { name: 'Silver', strap: '#E2E8F0', filter: 'brightness(1.08) saturate(0.75)' },
+          { name: 'Pink Gold', strap: '#F3D1C6', filter: 'hue-rotate(-18deg) saturate(1.2) brightness(1.05)' }
+        ],
+        specs: {
+          Display: '1.6" AMOLED (256×402)',
+          Battery: 'Up to 13 days',
+          Waterproof: '5 ATM + IP68',
+          Weight: '18.5 g (Aluminum)',
+          Connectivity: 'Bluetooth 5.3',
+          Sensors: 'HR, Barometer, Fall Detect',
+          Sports: '100+ workout modes',
+          Ecosystem: 'Samsung Health (Android)'
+        },
+        pros: [
+          'Spacious 1.6" wide screen makes reading notifications effortless',
+          'Fall detection & emergency SOS add real safety peace of mind',
+          'Durable IP68 + 5 ATM sandblasted aluminum casing',
+          'Seamless sync with Samsung Galaxy phones & Samsung Health'
+        ],
+        cons: [
+          'Not compatible with iOS / iPhone devices',
+          'No built-in GPS for standalone outdoor runs',
+          'Proprietary quick-release band connector'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [1190000, 1170000, 1150000, 1130000, 1110000, 1090000, 1080000, 1039000, 1060000, 1070000, 1070000],
+        lazadaHistory: [1220000, 1190000, 1170000, 1150000, 1130000, 1110000, 1090000, 1059000, 1080000, 1090000, 1090000]
+      },
+      {
+        id: 'huawei-band-10',
+        brand: 'Huawei',
+        name: 'Huawei Band 10',
+        image: 'https://consumer.huawei.com/content/dam/huawei-cbg-site/common/mkt/pdp/wearables/band-10/specs/black.png',
+        fallbackImage: 'https://fdn2.gsmarena.com/vv/pics/huawei/huawei-band-9-1.jpg',
+        tagline: 'Featherlight 14g slim body at just 8.99mm thin with 1.47" AMOLED, HRV sleep tracking, and 100+ workout modes.',
+        shopeePrice: 790000,
+        lazadaPrice: 820000,
+        rating: 4.8,
+        batteryDays: 14,
+        swatches: [
+          { name: 'Black', strap: '#18181B', filter: 'none' },
+          { name: 'Pink', strap: '#F4A6B8', filter: 'hue-rotate(-30deg) saturate(1.25) brightness(1.06)' },
+          { name: 'White', strap: '#F1F5F9', filter: 'brightness(1.12) saturate(0.55)' },
+          { name: 'Blue', strap: '#3B82F6', filter: 'hue-rotate(190deg) saturate(1.15)' }
+        ],
+        specs: {
+          Display: '1.47" AMOLED',
+          Battery: 'Up to 14 days',
+          Waterproof: '5 ATM',
+          Weight: '14 g (8.99mm slim)',
+          Connectivity: 'Bluetooth 5.0',
+          Sensors: 'HRV, HR, SpO2, 9-axis',
+          Sports: '100+ workout modes',
+          Charging: 'Fast charge (5 min = 2 days)'
+        },
+        pros: [
+          'Incredibly light 14g and 8.99mm slim — barely noticeable during sleep',
+          'Advanced HRV sleep tracking and emotional well-being insights',
+          'Strong sub-800k VND value on Shopee Mall Vietnam',
+          'Works smoothly with both Android and iOS via Huawei Health'
+        ],
+        cons: [
+          'Battery drops to ~3 days when Always-On Display is enabled',
+          'Smaller 1.47" screen compared to Xiaomi Smart Band 10',
+          'No built-in GPS module'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [860000, 850000, 830000, 820000, 810000, 800000, 790000, 769000, 785000, 790000, 790000],
+        lazadaHistory: [890000, 880000, 860000, 850000, 840000, 830000, 820000, 799000, 815000, 820000, 820000]
+      },
+      {
+        id: 'amazfit-band-7',
+        brand: 'Amazfit',
+        name: 'Amazfit Band 7',
+        image: 'https://cdn.shopify.com/s/files/1/0554/9408/0109/products/Band-7-Black.png?v=1660814925',
+        fallbackImage: 'https://fdn2.gsmarena.com/vv/pics/amazfit/amazfit-band-7-1.jpg',
+        tagline: 'Large 1.47" HD AMOLED display with a huge 232mAh battery (18 days), 120 sports modes, 5 ATM water resistance, and Zepp OS.',
+        shopeePrice: 950000,
+        lazadaPrice: 990000,
+        rating: 4.8,
+        batteryDays: 18,
+        swatches: [
+          { name: 'Classic Black', strap: '#1E293B', filter: 'none' },
+          { name: 'Beige', strap: '#E7D8C9', filter: 'sepia(0.28) brightness(1.08) saturate(0.9)' },
+          { name: 'Blue', strap: '#2563EB', filter: 'hue-rotate(190deg) saturate(1.15)' }
+        ],
+        specs: {
+          Display: '1.47" HD AMOLED',
+          Battery: '18 days (232mAh)',
+          Waterproof: '5 ATM (50m)',
+          Weight: '28 g (with strap)',
+          Connectivity: 'Bluetooth 5.2 BLE',
+          Sensors: 'BioTracker 3.0 PPG',
+          Sports: '120 sports modes',
+          OS: 'Zepp OS (mini-apps)'
+        },
+        pros: [
+          'Generous 232mAh battery delivers up to 18 days of typical use',
+          'Zepp OS supports useful mini-apps and smooth 24/7 health metrics',
+          'Large 1.47" AMOLED screen is easy to read outdoors',
+          'Affordable Mall-certified pricing in Vietnam'
+        ],
+        cons: [
+          'No built-in GPS (uses connected phone GPS)',
+          'Plastic polycarbonate body feels less premium than aluminum',
+          'Slightly older design compared to 2026 slim bands'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [1040000, 1020000, 999000, 990000, 980000, 970000, 960000, 919000, 945000, 950000, 950000],
+        lazadaHistory: [1080000, 1060000, 1040000, 1020000, 1010000, 1000000, 995000, 959000, 985000, 990000, 990000]
+      },
+      {
+        id: 'xiaomi-band-9-active',
+        brand: 'Xiaomi',
+        name: 'Xiaomi Smart Band 9 Active',
+        image: 'https://i02.appmifile.com/mi-com-product/fly-birds/xiaomi-smart-band-9-active/pc/black.png',
+        fallbackImage: 'https://cdn.tgdd.vn/Products/Images/7077/331727/xiaomi-smart-band-9-active-den-thumb-600x600.jpg',
+        tagline: 'Ultra-budget everyday fitness band with a smooth 60Hz 1.47" TFT display, 18-day battery life, 5 ATM rating, and 50 sports modes.',
+        shopeePrice: 549000,
+        lazadaPrice: 579000,
+        rating: 4.7,
+        batteryDays: 18,
+        swatches: [
+          { name: 'Black', strap: '#1F2937', filter: 'none' },
+          { name: 'Beige', strap: '#E7D8C9', filter: 'sepia(0.3) brightness(1.1)' },
+          { name: 'Pink', strap: '#F4A6B8', filter: 'hue-rotate(-28deg) saturate(1.2) brightness(1.06)' }
+        ],
+        specs: {
+          Display: '1.47" TFT (60Hz)',
+          Battery: 'Up to 18 days',
+          Waterproof: '5 ATM (50m)',
+          Weight: '16.5 g (body only)',
+          Connectivity: 'Bluetooth 5.3 BLE',
+          Sensors: 'HR, SpO2, Accel',
+          Sports: '50 sports modes',
+          Compatibility: 'Android 8.0 / iOS 12+'
+        },
+        pros: [
+          'Lowest entry price in the lineup (~549,000₫ on Shopee Mall)',
+          'Smooth 60Hz refresh rate for effortless swiping',
+          'Long 18-day typical battery life on a single charge',
+          'Lightweight 5 ATM body safe for swimming and showers'
+        ],
+        cons: [
+          'TFT LCD screen lacks deep blacks and AOD of AMOLED panels',
+          'No built-in GPS or NFC support',
+          'Limited to 50 basic workout tracking modes'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [599000, 590000, 580000, 575000, 569000, 560000, 555000, 529000, 545000, 549000, 549000],
+        lazadaHistory: [629000, 619000, 609000, 599000, 595000, 589000, 585000, 559000, 575000, 579000, 579000]
+      },
+      {
+        id: 'fitbit-charge-6',
+        brand: 'Fitbit',
+        name: 'Fitbit Charge 6',
+        image: 'https://cdn.tgdd.vn/Products/Images/7077/315826/fitbit-charge-6-den-thumb-600x600.jpg',
+        fallbackImage: 'https://placehold.co/400x400/F1F5F9/0F172A?text=Fitbit+Charge+6',
+        tagline: 'Google-powered flagship fitness tracker featuring built-in GPS, Google Wallet & Maps, ECG app, and Fitbit’s most accurate heart rate sensor.',
+        shopeePrice: 3890000,
+        lazadaPrice: 3990000,
+        rating: 4.9,
+        batteryDays: 7,
+        swatches: [
+          { name: 'Obsidian', strap: '#18181B', filter: 'none' },
+          { name: 'Porcelain', strap: '#F1F5F9', filter: 'brightness(1.12) saturate(0.6)' },
+          { name: 'Coral', strap: '#FB7185', filter: 'hue-rotate(-25deg) saturate(1.3) brightness(1.04)' }
+        ],
+        specs: {
+          Display: '1.04" AMOLED',
+          Battery: 'Up to 7 days',
+          Waterproof: '5 ATM (50m)',
+          Navigation: 'Built-in GPS + Maps',
+          Payments: 'Google Wallet (NFC)',
+          Sensors: 'ECG, EDA, HR, SpO2',
+          Controls: 'Haptic side button',
+          Compatibility: 'Android & iOS'
+        },
+        pros: [
+          'Built-in GPS with turn-by-turn Google Maps right on your wrist',
+          'Best-in-class ECG, stress (EDA), and heart rate accuracy',
+          'Google Wallet contactless payments & YouTube Music controls',
+          'Sleek, compact form factor comfortable for 24/7 wear'
+        ],
+        cons: [
+          'Highest price tag among smart bands in Vietnam',
+          'Shorter 7-day battery life compared to Xiaomi/Huawei bands',
+          'Small 1.04" screen and some insights require Fitbit Premium'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: [4190000, 4150000, 4090000, 4050000, 3990000, 3950000, 3920000, 3790000, 3850000, 3890000, 3890000],
+        lazadaHistory: [4290000, 4250000, 4190000, 4150000, 4090000, 4050000, 4020000, 3890000, 3950000, 3990000, 3990000]
+      }
+    ];
+
+    const AUTO_LOOKUP_DB = [
+      {
+        match: 'band 10 pro',
+        brand: 'Xiaomi',
+        name: 'Xiaomi Smart Band 10 Pro',
+        shopeePrice: 1790000,
+        lazadaPrice: 1850000,
+        rating: 4.9,
+        batteryDays: 18,
+        image: 'https://i02.appmifile.com/mi-com-product/fly-birds/xiaomi-smart-band-10/pc/6b2740c752b1b2b39c37a3b1457d26ab.png',
+        specs: { Display: '1.74" AMOLED (1200 nits)', Battery: 'Up to 18 days', Waterproof: '5 ATM (50m)', Navigation: 'Built-in GNSS/GPS', Connectivity: 'Bluetooth 5.4', Sensors: '9-axis IMU, HR, SpO2' },
+        pros: ['Large 1.74" bright AMOLED screen with thin bezels', 'Built-in multi-system GNSS/GPS for phone-free runs', 'Strong 18-day battery life in a sleek metal frame'],
+        cons: ['Wider chassis feels closer to a small smartwatch', 'No speaker/microphone for Bluetooth calls']
+      },
+      {
+        match: 'vivosmart 5',
+        brand: 'Garmin',
+        name: 'Garmin Vivosmart 5',
+        shopeePrice: 3490000,
+        lazadaPrice: 3590000,
+        rating: 4.8,
+        batteryDays: 7,
+        image: 'https://placehold.co/400x400/F1F5F9/0F172A?text=Garmin+Vivosmart+5',
+        specs: { Display: '0.41" x 0.73" OLED', Battery: 'Up to 7 days', Waterproof: '5 ATM (Swim)', Connectivity: 'Bluetooth Smart, ANT+', Sensors: 'Elevate HR, Pulse Ox, Body Battery' },
+        pros: ['Industry-leading Body Battery & sleep accuracy', 'Ultra-comfortable replaceable silicone strap', 'Reliable Garmin Connect ecosystem with zero paywalls'],
+        cons: ['Monochrome OLED screen lacks vivid color', 'No built-in GPS (uses connected phone GPS)']
+      },
+      {
+        match: 'band 9',
+        brand: 'Huawei',
+        name: 'Huawei Band 9',
+        shopeePrice: 690000,
+        lazadaPrice: 720000,
+        rating: 4.8,
+        batteryDays: 14,
+        image: 'https://fdn2.gsmarena.com/vv/pics/huawei/huawei-band-9-1.jpg',
+        specs: { Display: '1.47" AMOLED', Battery: 'Up to 14 days', Waterproof: '5 ATM', Weight: '14 g (8.99mm slim)', Connectivity: 'Bluetooth 5.0', Sensors: 'TruSeen 5.5 HR, SpO2, 9-axis' },
+        pros: ['Featherlight 14g body ideal for 24/7 sleep tracking', 'Upgraded ambient light sensor and fast charging', 'Great value under 750,000₫ on Shopee Mall'],
+        cons: ['No built-in GPS for standalone outdoor routes', 'AOD cuts battery life to ~3 days']
+      },
+      {
+        match: 'inspire 3',
+        brand: 'Google',
+        name: 'Google Fitbit Inspire 3',
+        shopeePrice: 2490000,
+        lazadaPrice: 2590000,
+        rating: 4.7,
+        batteryDays: 10,
+        image: 'https://cdn.tgdd.vn/Products/Images/7077/315826/fitbit-charge-6-den-thumb-600x600.jpg',
+        specs: { Display: 'Color AMOLED', Battery: 'Up to 10 days', Waterproof: '50m water-resistant', Connectivity: 'Bluetooth LE', Sensors: 'HR, SpO2, Skin Temp, EDA' },
+        pros: ['Up to 10-day battery life — longest in Fitbit lineup', 'Very slim and lightweight design', 'Includes Stress Management & Daily Readiness'],
+        cons: ['Small screen with thick bezels', 'No built-in GPS or NFC payments']
+      }
+    ];
+
+    let currentCurrency = 'VND';
+    let selectedBrand = 'All';
+    let activeProductId = null;
+    let activeSwatchIdx = 0;
+    let priceChart = null;
+    let deleteConfirmArmed = false;
+    let deleteConfirmTimer = null;
+    let toastTimer = null;
+
+    function convertAmount(vndValue) {
+      return vndValue * CURRENCIES[currentCurrency].rateFromVnd;
+    }
+
+    function formatPrice(vndValue) {
+      const cfg = CURRENCIES[currentCurrency];
+      const formatted = convertAmount(vndValue).toLocaleString('en-US', {
+        minimumFractionDigits: cfg.decimals,
+        maximumFractionDigits: cfg.decimals
+      });
+      return cfg.symbolAfter ? formatted + cfg.symbol : cfg.symbol + formatted;
+    }
+
+    function loadCustomProducts() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_PRODUCTS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(item => {
+            if (item && item.id && !PRODUCTS.some(p => p.id === item.id)) {
+              PRODUCTS.push(Object.assign({}, item, { isCustom: true }));
+            }
+          });
+        }
+      } catch (err) {
+        console.warn('Could not load custom products:', err);
+      }
+    }
+
+    function saveCustomProducts() {
+      try {
+        localStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(PRODUCTS.filter(p => p.isCustom)));
+      } catch (err) {
+        console.warn('Could not save custom products:', err);
+      }
+    }
+
+    function generatePriceHistory(basePrice, varianceOffset) {
+      const multipliers = [1.07, 1.06, 1.04, 1.03, 1.02, 1.01, 1.0, 0.96, 0.99, 1.0, 1.0];
+      return multipliers.map((m, i) => {
+        const factor = m + (varianceOffset * (i % 3 === 0 ? 0.008 : 0.003));
+        return Math.max(1000, Math.round((basePrice * factor) / 1000) * 1000);
+      });
+    }
+
+    function handleImageError(img, fallbackUrl, label) {
+      if (img.dataset.fallbackTried === '1') {
+        img.onerror = null;
+        img.src = 'https://placehold.co/400x400/F1F5F9/334155?text=' + encodeURIComponent(label);
+        return;
+      }
+      img.dataset.fallbackTried = '1';
+      img.src = fallbackUrl;
+    }
+
+    function renderBrandFilters() {
+      const group = document.getElementById('brandFilterGroup');
+      const datalist = document.getElementById('brandSuggestions');
+      const uniqueBrands = Array.from(new Set(PRODUCTS.map(p => p.brand)));
+
+      if (selectedBrand !== 'All' && !uniqueBrands.includes(selectedBrand)) {
+        selectedBrand = 'All';
+      }
+
+      const buttonsHtml = ['All'].concat(uniqueBrands).map(brand => {
+        const active = selectedBrand === brand;
+        const cls = active
+          ? 'bg-slate-900 text-white'
+          : 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+        return '<button type="button" data-brand="' + brand + '" class="brand-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 ' + cls + '">' + brand + '</button>';
+      }).join('');
+
+      group.innerHTML = '<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1 shrink-0">Brand:</span>' + buttonsHtml;
+      group.querySelectorAll('.brand-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedBrand = btn.dataset.brand;
+          renderBrandFilters();
+          renderCatalog();
+        });
+      });
+
+      if (datalist) {
+        datalist.innerHTML = uniqueBrands.map(b => '<option value="' + b + '"></option>').join('');
+      }
+    }
+
+    function getFilteredProducts() {
+      const q = (document.getElementById('searchInput').value || document.getElementById('searchInputMobile').value || '').trim().toLowerCase();
+      const platform = document.getElementById('platformFilter').value;
+      const sortBy = document.getElementById('sortSelect').value;
+
+      return PRODUCTS.filter(p => {
+        const matchesBrand = selectedBrand === 'All' || p.brand === selectedBrand;
+        const matchesQuery = !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.brand.toLowerCase().includes(q) ||
+          p.tagline.toLowerCase().includes(q) ||
+          Object.values(p.specs).some(v => String(v).toLowerCase().includes(q));
+        const bestPlat = p.shopeePrice <= p.lazadaPrice ? 'Shopee' : 'Lazada';
+        const matchesPlatform = platform === 'All' || bestPlat === platform;
+        return matchesBrand && matchesQuery && matchesPlatform;
+      }).sort((a, b) => {
+        const minA = Math.min(a.shopeePrice, a.lazadaPrice);
+        const minB = Math.min(b.shopeePrice, b.lazadaPrice);
+        if (sortBy === 'price-asc') return minA - minB;
+        if (sortBy === 'price-desc') return minB - minA;
+        if (sortBy === 'battery-desc') return b.batteryDays - a.batteryDays;
+        if (sortBy === 'rating-desc') return b.rating - a.rating;
+        return 0;
+      });
+    }
+
+    function updateHeaderStats(items) {
+      document.getElementById('statCount').textContent = items.length;
+      if (items.length === 0) {
+        document.getElementById('statLowest').textContent = '--';
+        document.getElementById('statBestPlatform').textContent = '--';
+        return;
+      }
+      const lowestVnd = Math.min.apply(null, items.map(p => Math.min(p.shopeePrice, p.lazadaPrice)));
+      document.getElementById('statLowest').textContent = formatPrice(lowestVnd);
+
+      const shopeeWins = items.filter(p => p.shopeePrice <= p.lazadaPrice).length;
+      const el = document.getElementById('statBestPlatform');
+      if (shopeeWins >= items.length / 2) {
+        el.textContent = 'Shopee';
+        el.className = 'mt-1 text-base sm:text-xl font-extrabold text-shopee truncate';
+      } else {
+        el.textContent = 'Lazada';
+        el.className = 'mt-1 text-base sm:text-xl font-extrabold text-lazada truncate';
+      }
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById('catalogGrid');
+      const empty = document.getElementById('emptyState');
+      const items = getFilteredProducts();
+      updateHeaderStats(items);
+
+      if (items.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = items.map(p => {
+        const shopeeLower = p.shopeePrice <= p.lazadaPrice;
+        const lowest = Math.min(p.shopeePrice, p.lazadaPrice);
+        const highest = Math.max(p.shopeePrice, p.lazadaPrice);
+        const diffPct = Math.round(((highest - lowest) / highest) * 1000) / 10;
+        const safeName = p.name.replace(/'/g, '');
+        const customBadge = p.isCustom
+          ? '<span class="absolute top-11 left-3.5 px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 text-[10px] font-bold text-indigo-700 shadow-sm">Custom</span>'
+          : '';
+
+        return (
+          '<article onclick="openModal(\'' + p.id + '\')" class="product-card bg-white rounded-3xl border border-slate-200 overflow-hidden cursor-pointer flex flex-col">' +
+            '<div class="hardware-stage relative h-56 flex items-center justify-center p-5 border-b border-slate-100">' +
+              '<img src="' + p.image + '" alt="' + safeName + '" loading="lazy" referrerpolicy="no-referrer" ' +
+                'onerror="handleImageError(this, \'' + p.fallbackImage + '\', \'' + safeName + '\')" ' +
+                'class="product-photo w-44 h-44 object-contain drop-shadow-md select-none" />' +
+              '<span class="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur border border-slate-200 text-[11px] font-bold text-slate-700 shadow-sm">' + p.brand + '</span>' +
+              customBadge +
+              '<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm ' + (shopeeLower ? 'bg-shopee text-white' : 'bg-lazada text-white') + '">Best: ' + (shopeeLower ? 'Shopee' : 'Lazada') + '</span>' +
+              '<span class="absolute bottom-3 left-3.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-slate-200 text-[11px] font-bold text-slate-800"><span class="text-amber-500">★</span> ' + p.rating.toFixed(1) + '</span>' +
+              '<span class="absolute bottom-3 right-3.5 px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-semibold">' + p.batteryDays + '-day battery</span>' +
+            '</div>' +
+            '<div class="p-5 flex-1 flex flex-col">' +
+              '<h3 class="text-lg font-extrabold text-slate-900 tracking-tight">' + p.name + '</h3>' +
+              '<p class="text-xs text-slate-500 mt-1 line-clamp-2">' + p.tagline + '</p>' +
+              '<div class="flex flex-wrap gap-1.5 mt-3">' +
+                '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">' + p.specs.Display.split('(')[0].trim() + '</span>' +
+                '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">' + p.specs.Waterproof.split('(')[0].trim() + '</span>' +
+                '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">' + p.batteryDays + '-day battery</span>' +
+              '</div>' +
+              '<div class="mt-4 pt-4 border-t border-slate-100 space-y-2">' +
+                '<div class="flex items-center justify-between px-3 py-2 rounded-xl ' + (shopeeLower ? 'bg-shopee-light border border-shopee-border' : 'bg-slate-50 border border-slate-100') + '">' +
+                  '<span class="inline-flex items-center gap-1.5 text-xs font-bold text-shopee"><span class="w-1.5 h-1.5 rounded-full bg-shopee"></span>Shopee Mall</span>' +
+                  '<span class="text-sm font-extrabold ' + (shopeeLower ? 'text-shopee' : 'text-slate-700') + '">' + formatPrice(p.shopeePrice) + '</span>' +
+                '</div>' +
+                '<div class="flex items-center justify-between px-3 py-2 rounded-xl ' + (!shopeeLower ? 'bg-lazada-light border border-lazada-border' : 'bg-slate-50 border border-slate-100') + '">' +
+                  '<span class="inline-flex items-center gap-1.5 text-xs font-bold text-lazada"><span class="w-1.5 h-1.5 rounded-full bg-lazada"></span>Lazada Mall</span>' +
+                  '<span class="text-sm font-extrabold ' + (!shopeeLower ? 'text-lazada' : 'text-slate-700') + '">' + formatPrice(p.lazadaPrice) + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="mt-4 flex items-center justify-between">' +
+                '<span class="text-[11px] font-semibold text-emerald-600">Save ' + diffPct + '% vs other Mall</span>' +
+                '<span class="text-xs font-bold text-indigo-600 inline-flex items-center gap-1">Price History &amp; Specs <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></span>' +
+              '</div>' +
+            '</div>' +
+          '</article>'
+        );
+      }).join('');
+    }
+
+    function renderModelGallery() {
+      const galleryGrid = document.getElementById('modelGalleryGrid');
+      const countBadge = document.getElementById('galleryCountBadge');
+      if (!galleryGrid) return;
+
+      if (countBadge) {
+        countBadge.textContent = PRODUCTS.length + (PRODUCTS.length === 1 ? ' Model Stored' : ' Models Stored');
+      }
+
+      galleryGrid.innerHTML = PRODUCTS.map(p => {
+        const safeName = p.name.replace(/'/g, '');
+        const minPrice = Math.min(p.shopeePrice, p.lazadaPrice);
+        const customTag = p.isCustom
+          ? '<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[9px] font-bold uppercase tracking-wider border border-indigo-200">Custom</span>'
+          : '';
+        return (
+          '<button type="button" onclick="openModal(\'' + p.id + '\')" class="group text-left bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-md transition flex flex-col">' +
+            '<div class="hardware-stage relative aspect-square w-full flex items-center justify-center p-4 border-b border-slate-100">' +
+              '<img src="' + p.image + '" alt="' + safeName + '" loading="lazy" referrerpolicy="no-referrer" ' +
+                'onerror="handleImageError(this, \'' + p.fallbackImage + '\', \'' + safeName + '\')" ' +
+                'class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200 drop-shadow-sm" />' +
+              customTag +
+            '</div>' +
+            '<div class="p-3 w-full">' +
+              '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">' + p.brand + '</div>' +
+              '<div class="text-xs font-extrabold text-slate-900 truncate mt-0.5">' + p.name + '</div>' +
+              '<div class="text-[11px] font-bold text-emerald-600 mt-1">From ' + formatPrice(minPrice) + '</div>' +
+            '</div>' +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    function openModal(productId) {
+      const p = PRODUCTS.find(x => x.id === productId);
+      if (!p) return;
+      activeProductId = productId;
+      activeSwatchIdx = 0;
+
+      document.getElementById('modalBrandBadge').textContent = p.brand;
+      document.getElementById('modalTitle').textContent = p.name;
+      document.getElementById('modalTagline').textContent = p.tagline;
+      document.getElementById('modalRatingBadge').innerHTML = '<span class="text-amber-500">★</span> ' + p.rating.toFixed(1);
+
+      const customBadge = document.getElementById('modalCustomBadge');
+      const deleteBtn = document.getElementById('modalDeleteBtn');
+      deleteConfirmArmed = false;
+      clearTimeout(deleteConfirmTimer);
+
+      if (p.isCustom) {
+        customBadge.classList.remove('hidden');
+        deleteBtn.classList.remove('hidden');
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.className = 'px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition';
+      } else {
+        customBadge.classList.add('hidden');
+        deleteBtn.classList.add('hidden');
+      }
+
+      updateModalSwatchUI(p);
+      updateModalPricesAndChart(p);
+
+      document.getElementById('modalPros').innerHTML = p.pros.map(item =>
+        '<li class="flex items-start gap-2"><span class="text-emerald-600 font-bold mt-0.5">✓</span><span>' + item + '</span></li>'
+      ).join('');
+      document.getElementById('modalCons').innerHTML = p.cons.map(item =>
+        '<li class="flex items-start gap-2"><span class="text-rose-600 font-bold mt-0.5">✕</span><span>' + item + '</span></li>'
+      ).join('');
+
+      document.getElementById('modalSpecsGrid').innerHTML = Object.entries(p.specs).map(entry =>
+        '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">' + entry[0] + '</div>' +
+          '<div class="text-xs sm:text-sm font-bold text-slate-800 mt-1">' + entry[1] + '</div>' +
+        '</div>'
+      ).join('');
+
+      document.getElementById('productModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function updateModalSwatchUI(p) {
+      const img = document.getElementById('modalProductImage');
+      const sw = p.swatches[activeSwatchIdx] || p.swatches[0];
+      img.dataset.fallbackTried = '0';
+      img.onerror = function () {
+        handleImageError(this, p.fallbackImage, p.name);
+      };
+      img.src = p.image;
+      img.alt = p.name + ' - ' + sw.name;
+      img.style.filter = sw.filter || 'none';
+
+      document.getElementById('modalSwatchLabel').textContent = sw.name;
+      document.getElementById('modalSwatches').innerHTML = p.swatches.map((s, idx) => {
+        const cls = idx === activeSwatchIdx
+          ? 'border-indigo-600 scale-110 ring-2 ring-indigo-200'
+          : 'border-slate-300 hover:scale-105';
+        return '<button type="button" onclick="selectSwatch(' + idx + ')" title="' + s.name + '" class="w-6 h-6 rounded-full border-2 transition ' + cls + '" style="background-color: ' + s.strap + ';"></button>';
+      }).join('');
+    }
+
+    function selectSwatch(idx) {
+      const p = PRODUCTS.find(x => x.id === activeProductId);
+      if (!p) return;
+      activeSwatchIdx = idx;
+      updateModalSwatchUI(p);
+    }
+
+    function updateModalPricesAndChart(p) {
+      const shopeeLower = p.shopeePrice <= p.lazadaPrice;
+      const lowest = Math.min(p.shopeePrice, p.lazadaPrice);
+      const highest = Math.max(p.shopeePrice, p.lazadaPrice);
+      const diffPct = Math.round(((highest - lowest) / highest) * 1000) / 10;
+
+      document.getElementById('modalDealText').textContent =
+        'Best deal on ' + (shopeeLower ? 'Shopee Mall' : 'Lazada Mall') + ' (' + formatPrice(highest - lowest) + ' cheaper)';
+      document.getElementById('modalDiffBadge').textContent = 'Save ' + diffPct + '%';
+
+      document.getElementById('modalShopeePrice').textContent = formatPrice(p.shopeePrice);
+      document.getElementById('modalLazadaPrice').textContent = formatPrice(p.lazadaPrice);
+
+      const sCard = document.getElementById('modalShopeeCard');
+      const lCard = document.getElementById('modalLazadaCard');
+      const sTag = document.getElementById('modalShopeeBestTag');
+      const lTag = document.getElementById('modalLazadaBestTag');
+
+      if (shopeeLower) {
+        sCard.className = 'rounded-2xl border-2 border-shopee bg-shopee-light/60 p-4 transition relative';
+        lCard.className = 'rounded-2xl border-2 border-slate-200 bg-white p-4 transition relative';
+        sTag.classList.remove('hidden');
+        lTag.classList.add('hidden');
+      } else {
+        lCard.className = 'rounded-2xl border-2 border-lazada bg-lazada-light/60 p-4 transition relative';
+        sCard.className = 'rounded-2xl border-2 border-slate-200 bg-white p-4 transition relative';
+        lTag.classList.remove('hidden');
+        sTag.classList.add('hidden');
+      }
+
+      const allPts = p.shopeeHistory.concat(p.lazadaHistory);
+      const low30 = Math.min.apply(null, allPts);
+      const high30 = Math.max.apply(null, allPts);
+      const avg30 = allPts.reduce((a, b) => a + b, 0) / allPts.length;
+
+      document.getElementById('modalStatLow').textContent = formatPrice(low30);
+      document.getElementById('modalStatAvg').textContent = formatPrice(avg30);
+      document.getElementById('modalStatHigh').textContent = formatPrice(high30);
+      document.getElementById('chartCurrencyLabel').textContent = currentCurrency;
+
+      const cfg = CURRENCIES[currentCurrency];
+      const shopeeData = p.shopeeHistory.map(v => Number(convertAmount(v).toFixed(cfg.decimals)));
+      const lazadaData = p.lazadaHistory.map(v => Number(convertAmount(v).toFixed(cfg.decimals)));
+
+      const ctx = document.getElementById('priceHistoryChart').getContext('2d');
+      if (priceChart) priceChart.destroy();
+
+      priceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: p.historyLabels,
+          datasets: [
+            {
+              label: 'Shopee Mall',
+              data: shopeeData,
+              borderColor: '#EE4D2D',
+              backgroundColor: 'rgba(238, 77, 45, 0.10)',
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#EE4D2D',
+              tension: 0.32,
+              fill: true
+            },
+            {
+              label: 'Lazada Mall',
+              data: lazadaData,
+              borderColor: '#0F146D',
+              backgroundColor: 'rgba(15, 20, 109, 0.08)',
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#0F146D',
+              tension: 0.32,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              titleFont: { family: 'Inter', size: 12, weight: 'bold' },
+              bodyFont: { family: 'Inter', size: 12 },
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  const fmt = val.toLocaleString('en-US', {
+                    minimumFractionDigits: cfg.decimals,
+                    maximumFractionDigits: cfg.decimals
+                  });
+                  const str = cfg.symbolAfter ? fmt + cfg.symbol : cfg.symbol + fmt;
+                  return ' ' + context.dataset.label + ': ' + str;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#64748B', font: { family: 'Inter', size: 11 } }
+            },
+            y: {
+              grid: { color: '#E2E8F0', borderDash: [4, 4] },
+              ticks: {
+                color: '#64748B',
+                font: { family: 'Inter', size: 11 },
+                callback: (value) => {
+                  if (currentCurrency === 'VND' && value >= 1000000) {
+                    return (value / 1000000).toFixed(2) + 'M₫';
+                  }
+                  if (currentCurrency === 'VND') {
+                    return Math.round(value / 1000) + 'k₫';
+                  }
+                  const fmt = Number(value).toLocaleString('en-US', { maximumFractionDigits: cfg.decimals });
+                  return cfg.symbolAfter ? fmt + cfg.symbol : cfg.symbol + fmt;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function closeModal() {
+      document.getElementById('productModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      activeProductId = null;
+      deleteConfirmArmed = false;
+      clearTimeout(deleteConfirmTimer);
+    }
+
+    function openAddProductModal() {
+      const form = document.getElementById('addProductForm');
+      if (form) form.reset();
+      document.getElementById('fetchStatusBox').classList.add('hidden');
+      document.getElementById('addSubmitBtn').disabled = false;
+      document.getElementById('addCancelBtn').disabled = false;
+      document.getElementById('addProductModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => document.getElementById('inputBrand').focus(), 50);
+    }
+
+    function closeAddProductModal() {
+      document.getElementById('addProductModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function fillQuickModel(brand, model) {
+      document.getElementById('inputBrand').value = brand;
+      document.getElementById('inputName').value = model;
+    }
+
+    function buildAutoProduct(brand, model) {
+      const fullQuery = (brand + ' ' + model).toLowerCase();
+      const hit = AUTO_LOOKUP_DB.find(item => fullQuery.includes(item.match));
+      const displayName = hit
+        ? hit.name
+        : (model.toLowerCase().startsWith(brand.toLowerCase()) ? model : brand + ' ' + model);
+      const fallbackImg = 'https://placehold.co/400x400/F1F5F9/334155?text=' + encodeURIComponent(displayName);
+
+      let hash = 0;
+      for (let i = 0; i < fullQuery.length; i++) {
+        hash = (hash * 31 + fullQuery.charCodeAt(i)) % 1000;
+      }
+      const baseVnd = hit ? hit.shopeePrice : (690000 + (hash % 18) * 150000);
+      const lazadaVnd = hit ? hit.lazadaPrice : (baseVnd + ((hash % 2 === 0 ? 1 : -1) * 40000));
+      const finalShopee = Math.max(490000, Math.round(baseVnd / 1000) * 1000);
+      const finalLazada = Math.max(490000, Math.round(lazadaVnd / 1000) * 1000);
+      const slug = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+      return {
+        id: 'custom-' + slug + '-' + Date.now(),
+        brand: hit ? hit.brand : brand,
+        name: displayName,
+        image: hit ? hit.image : fallbackImg,
+        fallbackImage: fallbackImg,
+        tagline: 'Auto-collected Mall-certified listing for ' + displayName + ' across Shopee Mall & Lazada Mall in Vietnam.',
+        shopeePrice: finalShopee,
+        lazadaPrice: finalLazada,
+        rating: hit ? hit.rating : 4.8,
+        batteryDays: hit ? hit.batteryDays : 14,
+        isCustom: true,
+        swatches: [
+          { name: 'Midnight Black', strap: '#1F2937', filter: 'none' },
+          { name: 'Glacier Silver', strap: '#CBD5E1', filter: 'brightness(1.06) saturate(0.85)' }
+        ],
+        specs: hit ? hit.specs : {
+          Display: '1.5" AMOLED Display',
+          Battery: 'Up to 14 days',
+          Waterproof: '5 ATM (50m)',
+          Connectivity: 'Bluetooth 5.3',
+          Sensors: 'HR, SpO2, Sleep, Accelerometer'
+        },
+        pros: hit ? hit.pros : [
+          'Competitive Mall-certified pricing across Shopee & Lazada Vietnam',
+          'Long multi-day battery life with 5 ATM water resistance',
+          'Full 24/7 heart rate, SpO2, and sleep tracking'
+        ],
+        cons: hit ? hit.cons : [
+          'Auto-estimated specs & price history — verify final Mall store listing',
+          'Uses a proprietary magnetic charging cable'
+        ],
+        historyLabels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 12', 'Dec 15', 'Dec 19', 'Dec 22'],
+        shopeeHistory: generatePriceHistory(finalShopee, 0),
+        lazadaHistory: generatePriceHistory(finalLazada, 1)
+      };
+    }
+
+    function handleAddProductSubmit(event) {
+      event.preventDefault();
+      const brand = document.getElementById('inputBrand').value.trim();
+      const model = document.getElementById('inputName').value.trim();
+      if (!brand || !model) {
+        showToast('Please enter both Brand and Model.');
+        return;
+      }
+
+      const statusBox = document.getElementById('fetchStatusBox');
+      const statusText = document.getElementById('fetchStatusText');
+      const progressBar = document.getElementById('fetchProgressBar');
+      const submitBtn = document.getElementById('addSubmitBtn');
+      const cancelBtn = document.getElementById('addCancelBtn');
+
+      statusBox.classList.remove('hidden');
+      submitBtn.disabled = true;
+      cancelBtn.disabled = true;
+      statusText.textContent = 'Scanning Shopee Mall & Lazada Mall for ' + brand + ' ' + model + '...';
+      progressBar.style.width = '30%';
+
+      setTimeout(() => {
+        statusText.textContent = 'Collecting specifications, pros & cons, and product image...';
+        progressBar.style.width = '75%';
+      }, 450);
+
+      setTimeout(() => {
+        progressBar.style.width = '100%';
+        const newProduct = buildAutoProduct(brand, model);
+        PRODUCTS.push(newProduct);
+        saveCustomProducts();
+        renderBrandFilters();
+        renderCatalog();
+        renderModelGallery();
+        closeAddProductModal();
+        openModal(newProduct.id);
+        showToast('Added ' + newProduct.name + ' and opened its product page!');
+      }, 950);
+    }
+
+    function handleDeleteCustomProduct() {
+      const idx = PRODUCTS.findIndex(x => x.id === activeProductId && x.isCustom);
+      if (idx === -1) return;
+      const deleteBtn = document.getElementById('modalDeleteBtn');
+
+      if (!deleteConfirmArmed) {
+        deleteConfirmArmed = true;
+        deleteBtn.textContent = 'Confirm Delete?';
+        deleteBtn.className = 'px-3 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition';
+        clearTimeout(deleteConfirmTimer);
+        deleteConfirmTimer = setTimeout(() => {
+          deleteConfirmArmed = false;
+          deleteBtn.textContent = 'Delete';
+          deleteBtn.className = 'px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition';
+        }, 4000);
+        return;
+      }
+
+      const removed = PRODUCTS.splice(idx, 1)[0];
+      saveCustomProducts();
+      closeModal();
+      renderBrandFilters();
+      renderCatalog();
+      renderModelGallery();
+      showToast('Deleted ' + removed.name + ' from BandTrack VN');
+    }
+
+    function openDemoStore(storeName) {
+      const p = PRODUCTS.find(x => x.id === activeProductId);
+      showToast('Demo snapshot: Redirect to ' + storeName + ' Official Store for ' + (p ? p.name : 'this product') + ' is simulated.');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function resetFilters() {
+      selectedBrand = 'All';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('searchInputMobile').value = '';
+      document.getElementById('platformFilter').value = 'All';
+      document.getElementById('sortSelect').value = 'price-asc';
+      renderBrandFilters();
+      renderCatalog();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('currencySelect').addEventListener('change', (e) => {
+        currentCurrency = e.target.value;
+        const cfg = CURRENCIES[currentCurrency];
+        document.getElementById('currencyFlag').textContent = cfg.flag;
+        document.getElementById('rateInfoBadge').textContent = 'Ref Rate: ' + cfg.label;
+        renderCatalog();
+        renderModelGallery();
+        if (activeProductId) {
+          const p = PRODUCTS.find(x => x.id === activeProductId);
+          if (p) updateModalPricesAndChart(p);
+        }
+        showToast('Prices updated to ' + cfg.code + ' (' + cfg.symbol + ')');
+      });
+
+      document.getElementById('platformFilter').addEventListener('change', renderCatalog);
+      document.getElementById('sortSelect').addEventListener('change', renderCatalog);
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        document.getElementById('searchInputMobile').value = e.target.value;
+        renderCatalog();
+      });
+      document.getElementById('searchInputMobile').addEventListener('input', (e) => {
+        document.getElementById('searchInput').value = e.target.value;
+        renderCatalog();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('addProductModal').classList.contains('hidden')) {
+            closeAddProductModal();
+          } else if (activeProductId) {
+            closeModal();
+          }
+        }
+      });
+
+      loadCustomProducts();
+      renderBrandFilters();
+      renderCatalog();
+      renderModelGallery();
+    });
+  </script>
+</body>
+</html>
